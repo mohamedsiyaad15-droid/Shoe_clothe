@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+
+{% block page_title %}User Management{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h3 style="margin:0;">System Users</h3>
+        <div>
+            <a href="/crud/role/new/" class="btn btn-secondary btn-sm">+ Role</a>
+            <a href="{% url 'users_page' %}?new=1" class="btn btn-primary">+ Add User</a>
+        </div>
+    </div>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Username</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Branch</th>
+                <th>Department</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>{{ u.username }}</td>
+                <td>{{ u.get_full_name|default:"-" }}</td>
+                <td>{{ u.email|default:"-" }}</td>
+                <td>{% if u.custom_role %}{{ u.custom_role.name }}{% elif u.role %}{{ u.get_role_display }}{% else %}-{% endif %}</td>
+                <td>{{ u.branch.name|default:"-" }}</td>
+                <td>{{ u.department.name|default:"-" }}</td>
+                <td><span class="badge badge-{{ u.is_active|yesno:'success,secondary' }}">{{ u.is_active|yesno:"Active,Inactive" }}</span></td>
+                <td style="white-space: nowrap;">
+                    <a href="{% url 'users_page' %}?edit={{ u.id }}" class="btn btn-secondary btn-sm">Edit</a>
+                    {% if u != request.user %}
+                    <form method="post" action="{% url 'users_page' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="toggle_active">
+                        <input type="hidden" name="id" value="{{ u.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">{{ u.is_active|yesno:"Deactivate,Activate" }}</button>
+                    </form>
+                    {% if request.user.is_superuser and not u.is_superuser %}
+                    <form method="post" action="{% url 'users_page' %}" style="display:inline;" onsubmit="return confirm('Delete user {{ u.username }}?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="id" value="{{ u.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm" style="color:#dc2626;">Delete</button>
+                    </form>
+                    {% endif %}
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" style="text-align:center;">No users found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if edit_user or show_form %}
+<div class="card">
+    <h3>{{ edit_user|yesno:"Edit User,Add User" }}</h3>
+    <form method="post" action="{% url 'users_page' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_user">
+        {% if edit_user %}<input type="hidden" name="user_id" value="{{ edit_user.id }}">{% endif %}
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:0 20px;">
+            <div class="form-group">
+                <label>Username *</label>
+                <input type="text" name="username" class="form-control" required value="{{ edit_user.username|default:'' }}">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" name="email" class="form-control" value="{{ edit_user.email|default:'' }}">
+            </div>
+            <div class="form-group">
+                <label>Password {% if not edit_user %}*{% endif %}</label>
+                <input type="password" name="password" class="form-control" {% if not edit_user %}required{% endif %} placeholder="{% if edit_user %}Leave blank to keep current{% else %}Set password{% endif %}">
+            </div>
+            <div class="form-group">
+                <label>First Name</label>
+                <input type="text" name="first_name" class="form-control" value="{{ edit_user.first_name|default:'' }}">
+            </div>
+            <div class="form-group">
+                <label>Last Name</label>
+                <input type="text" name="last_name" class="form-control" value="{{ edit_user.last_name|default:'' }}">
+            </div>
+            <div class="form-group">
+                <label>Role</label>
+                <select name="role" class="form-control">
+                    <option value="">---------</option>
+                    {% for val, label in assignable_roles %}
+                    <option value="{{ val }}" {% if edit_user and edit_user.role == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Custom Role</label>
+                <select name="custom_role" class="form-control">
+                    <option value="">---------</option>
+                    {% for r in roles %}
+                    <option value="{{ r.id }}" {% if edit_user and edit_user.custom_role_id == r.id %}selected{% endif %}>{{ r.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Branch</label>
+                {% if is_owner %}
+                <select name="branch" class="form-control">
+                    <option value="">---------</option>
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if edit_user and edit_user.branch_id == b.id %}selected{% endif %}>{{ b.name }}</option>
+                    {% endfor %}
+                </select>
+                {% else %}
+                <input type="hidden" name="branch" value="{{ request.user.branch_id }}">
+                <input type="text" class="form-control" value="{{ request.user.branch.name|default:'My Branch' }}" disabled>
+                {% endif %}
+            </div>
+            <div class="form-group">
+                <label>Department</label>
+                <select name="department" class="form-control">
+                    <option value="">---------</option>
+                    {% for d in departments %}
+                    <option value="{{ d.id }}" {% if edit_user and edit_user.department_id == d.id %}selected{% endif %}>{{ d.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div style="display:flex; gap:20px; flex-wrap:wrap;">
+            <div class="form-group form-check" style="display:flex; align-items:center; gap:8px; margin:0;">
+                <input type="checkbox" name="is_active" class="form-check-input" style="width:auto;" {% if not edit_user or edit_user.is_active %}checked{% endif %}>
+                <label style="margin:0;">Active</label>
+            </div>
+            {% if is_owner %}
+            <div class="form-group form-check" style="display:flex; align-items:center; gap:8px; margin:0;">
+                <input type="checkbox" name="is_staff" class="form-check-input" style="width:auto;" {% if edit_user and edit_user.is_staff %}checked{% endif %}>
+                <label style="margin:0;">Staff (admin access)</label>
+            </div>
+            {% if can_grant_superuser %}
+            <div class="form-group form-check" style="display:flex; align-items:center; gap:8px; margin:0;">
+                <input type="checkbox" name="is_superuser" class="form-check-input" style="width:auto;" {% if edit_user and edit_user.is_superuser %}checked{% endif %}>
+                <label style="margin:0;">Superuser (Developer)</label>
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+        <div style="margin-top:20px; display:flex; gap:10px;">
+            <button type="submit" class="btn btn-primary">{% if edit_user %}Save Changes{% else %}Create User{% endif %}</button>
+            <a href="{% url 'users_page' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .crud-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0 24px;
+    }
+    .crud-form-grid .form-group.wide { grid-column: 1 / -1; }
+    .crud-form-grid .form-check { display: flex; align-items: center; gap: 8px; padding: 12px 0; }
+    .crud-form-grid .form-check .form-check-input { width: auto; }
+    .field-errors { color: #dc2626; font-size: 12px; margin-top: 4px; }
+    .field-help { color: #94a3b8; font-size: 12px; margin-top: 4px; }
+    .crud-actions { display: flex; gap: 12px; margin-top: 28px; }
+    .btn-danger { background: #ef4444; color: #fff; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-outline { background: transparent; border: 1px solid #cbd5e1; color: #475569; }
+    @media (max-width: 768px) { .crud-form-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+        <div>
+            <h3 style="margin:0;"><i class="fas {{ icon }}" style="margin-right:8px;"></i>{{ title }}</h3>
+            <p style="color:#94a3b8; margin:6px 0 0;">{{ subtitle }}</p>
+        </div>
+        <a href="{% url list_url %}" class="btn btn-outline">&larr; Back to list</a>
+    </div>
+
+    {% if form.non_field_errors %}
+        <div class="badge badge-danger" style="display:block; padding:12px; margin-bottom:16px;">
+            {{ form.non_field_errors }}
+        </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="crud-form-grid">
+            {% for field in form %}
+            <div class="form-group{% if field.is_wide %} wide{% endif %}{% if field.is_checkbox %} form-check{% endif %}">
+                {% if not field.is_checkbox %}
+                    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span style="color:#ef4444;">*</span>{% endif %}</label>
+                {% endif %}
+                {{ field }}
+                {% if field.is_checkbox %}
+                    <label for="{{ field.id_for_label }}" style="margin:0; font-weight:500;">{{ field.label }}</label>
+                {% endif %}
+                {% if field.errors %}
+                    <div class="field-errors">{{ field.errors|striptags }}</div>
+                {% endif %}
+                {% if field.help_text %}
+                    <div class="field-help">{{ field.help_text }}</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="crud-actions">
+            <button type="submit" class="btn btn-primary">{% if instance %}Save Changes{% else %}Create {{ title|slice:'4:' }}{% endif %}</button>
+            <a href="{% url list_url %}" class="btn btn-outline">Cancel</a>
+            {% if instance %}
+            <button type="submit" name="action" value="delete" class="btn btn-danger"
+                    onclick="return confirm('Delete this {{ title|lower }}? This cannot be undone.');">
+                Delete
+            </button>
+            {% endif %}
+        </div>
+    </form>
+</div>
+{% endblock %}

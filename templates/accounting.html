@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Accounting{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <h4>Total Income</h4>
+        <div class="value">${{ total_income|default:"0"|floatformat:2 }}</div>
+    </div>
+    <div class="stat-card secondary">
+        <h4>Total Expenses</h4>
+        <div class="value">${{ total_expenses|default:"0"|floatformat:2 }}</div>
+    </div>
+    <div class="stat-card success">
+        <h4>Net Profit</h4>
+        <div class="value">${{ net_profit|default:"0"|floatformat:2 }}</div>
+    </div>
+    <div class="stat-card warning">
+        <h4>Pending Invoices</h4>
+        <div class="value">{{ pending_invoices|default:"0" }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>Recent Transactions</h3>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Transaction #</th>
+                <th>Type</th>
+                <th>Account</th>
+                <th>Amount</th>
+                <th>Date</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for transaction in transactions %}
+            <tr>
+                <td>{{ transaction.transaction_number }}</td>
+                <td><span class="badge badge-info">{{ transaction.get_transaction_type_display }}</span></td>
+                <td>{{ transaction.account.name }}</td>
+                <td>${{ transaction.amount|floatformat:2 }}</td>
+                <td>{{ transaction.transaction_date|date:"M d, Y" }}</td>
+                <td><span class="badge badge-success">Completed</span></td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" style="text-align: center;">No transactions found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">Recent Expenses</h3>
+        <a href="/crud/expense/new/" class="btn btn-primary btn-sm">Add Expense</a>
+    </div>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Expense #</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Description</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for expense in expenses %}
+            <tr>
+                <td>{{ expense.expense_number }}</td>
+                <td>{{ expense.get_category_display }}</td>
+                <td>${{ expense.amount|floatformat:2 }}</td>
+                <td>{{ expense.description|truncatewords:10 }}</td>
+                <td>{{ expense.expense_date|date:"M d, Y" }}</td>
+                <td><span class="badge badge-{{ expense.status }}">{{ expense.status|title }}</span></td>
+                <td style="white-space: nowrap;">
+                    <a href="/crud/expense/{{ expense.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                    {% if expense.status != 'paid' %}
+                    <form method="post" action="{% url 'accounting' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="pay_expense">
+                        <input type="hidden" name="id" value="{{ expense.id }}">
+                        <button type="submit" class="btn btn-primary btn-sm">Mark Paid</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="{% url 'accounting' %}" style="display:inline;" onsubmit="return confirm('Delete this expense?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete_expense">
+                        <input type="hidden" name="id" value="{{ expense.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm" style="color:#dc2626;">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" style="text-align: center;">No expenses found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

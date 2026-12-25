@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Barcode & QR Code{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3>Generated Barcodes</h3>
+        <a href="/crud/barcode/new/" class="btn btn-primary">Generate Barcode</a>
+    </div>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Type</th>
+                <th>Value</th>
+                <th>Primary</th>
+                <th>Image</th>
+                <th>Created</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for barcode in barcodes %}
+            <tr>
+                <td>{{ barcode.product.name }}</td>
+                <td>{{ barcode.get_barcode_type_display }}</td>
+                <td>{{ barcode.barcode_value }}</td>
+                <td>{% if barcode.is_primary %}<span class="badge badge-info">Primary</span>{% else %}-{% endif %}</td>
+                <td>
+                    {% if barcode.generated_image %}
+                    <img src="{{ barcode.generated_image.url }}" alt="barcode" style="height: 40px;">
+                    {% else %}
+                    <span style="color: #999;">Not generated</span>
+                    {% endif %}
+                </td>
+                <td>{{ barcode.created_at|date:"M d, Y" }}</td>
+                <td>
+                    <form method="post" action="{% url 'barcode' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="generate">
+                        <input type="hidden" name="id" value="{{ barcode.id }}">
+                        <button type="submit" class="btn btn-primary btn-sm">{% if barcode.generated_image %}Regenerate{% else %}Generate{% endif %}</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" style="text-align: center;">No barcodes found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h3>Label Templates</h3>
+    <a href="/crud/labeltemplate/new/" class="btn btn-primary">Add Template</a>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Width (mm)</th>
+                <th>Height (mm)</th>
+                <th>Default</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for template in templates %}
+            <tr>
+                <td>{{ template.name }}</td>
+                <td>{{ template.width }}</td>
+                <td>{{ template.height }}</td>
+                <td>{% if template.is_default %}<span class="badge badge-info">Default</span>{% else %}-{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="text-align: center;">No label templates found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

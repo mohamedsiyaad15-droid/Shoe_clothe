@@ -1,0 +1,231 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Point of Sale{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
+    <div class="card">
+        <h3>Products</h3>
+        <div style="margin-bottom: 20px;">
+            <input type="text" class="form-control" placeholder="Search name, SKU or scan barcode..." id="productSearch" autocomplete="off">
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; max-height: 65vh; overflow-y: auto;" id="productsGrid">
+            {% for product in products %}
+            <div class="product-card" data-id="{{ product.id }}" data-name="{{ product.name|lower }}" data-sku="{{ product.sku|lower }}" data-barcode="{{ product.barcode|default:''|lower }}" data-price="{{ product.discounted_price }}" data-stock="{{ product.stock_quantity }}"
+                 style="background: white; padding: 16px; border-radius: 8px; border: 1px solid #e2e8f0; cursor: pointer;">
+                {% if product.image %}
+                <img src="{{ product.image.url }}" alt="{{ product.name }}" style="width: 100%; height: 100px; object-fit: cover; border-radius: 4px; margin-bottom: 8px;">
+                {% else %}
+                <div style="width: 100%; height: 100px; background: #f1f5f9; border-radius: 4px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; color: #94a3b8;">
+                    <i class="fas fa-shoe-prints"></i>
+                </div>
+                {% endif %}
+                <div style="font-weight: 600; font-size: 14px; margin-bottom: 4px;">{{ product.name }}</div>
+                <div style="color: #64748b; font-size: 12px;">SKU: {{ product.sku }}</div>
+                <div style="color: #667eea; font-weight: 600; margin-top: 8px;">{{ currency_symbol }}{{ product.discounted_price }}</div>
+                <div style="font-size: 12px; color: {% if product.stock_quantity <= product.minimum_stock_level %}#dc2626{% else %}#16a34a{% endif %};">
+                    Stock: {{ product.stock_quantity }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Current Sale</h3>
+        <div class="form-group">
+            <label>Customer (optional)</label>
+            <select class="form-control" id="customerSelect">
+                <option value="">Walk-in Customer</option>
+                {% for customer in customers %}
+                <option value="{{ customer.id }}">{{ customer.name }} ({{ customer.customer_number }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Discount (optional)</label>
+            <input type="number" class="form-control" id="discountInput" min="0" step="0.01" placeholder="0.00">
+        </div>
+        <div class="form-group">
+            <label>Payment Method</label>
+            <select class="form-control" id="paymentMethod">
+                <option value="cash">Cash</option>
+                <option value="card">Card</option>
+                <option value="mobile">Mobile Payment</option>
+                <option value="credit">Credit</option>
+                <option value="bank_transfer">Bank Transfer</option>
+            </select>
+        </div>
+        <div class="form-group" id="cashReceivedGroup" style="display:none;">
+            <label>Amount Received</label>
+            <input type="number" class="form-control" id="amountReceived" min="0" step="0.01" placeholder="0.00">
+        </div>
+        <div class="form-group form-check" style="display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="giftReceipt" class="form-check-input" style="width:auto;">
+            <label for="giftReceipt" style="margin:0;">Gift receipt (no prices)</label>
+        </div>
+        <div id="cartItems">
+            <div style="text-align: center; color: #94a3b8; padding: 40px;" id="emptyCart">
+                <i class="fas fa-shopping-cart" style="font-size: 48px; margin-bottom: 16px;"></i>
+                <p>Cart is empty — click products to add</p>
+            </div>
+        </div>
+        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span>Subtotal:</span>
+                <span id="subtotal">{{ currency_symbol }}0.00</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span>Tax:</span>
+                <span id="tax">{{ currency_symbol }}0.00</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-weight: 700; font-size: 18px; margin-top: 16px;">
+                <span>Total:</span>
+                <span id="total">{{ currency_symbol }}0.00</span>
+            </div>
+        </div>
+        <div style="margin-top: 20px; display: flex; gap: 10px;">
+            <button class="btn btn-secondary" id="clearCart" style="flex: 1;">Clear</button>
+            <button class="btn btn-primary" id="completeSale" style="flex: 2;">Complete Sale</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const CURRENCY = '{{ currency_symbol }}';
+const cart = new Map(); // productId -> {id, name, price, qty, stock, sku}
+
+function fmt(n) { return CURRENCY + Number(n).toFixed(2); }
+
+function addToCart(card) {
+    const id = card.dataset.id;
+    const price = parseFloat(card.dataset.price);
+    const stock = parseInt(card.dataset.stock);
+    const name = card.querySelector('div').textContent.trim();
+    if (cart.has(id)) {
+        const item = cart.get(id);
+        if (item.qty >= item.stock) { alert('Not enough stock'); return; }
+        item.qty++;
+    } else {
+        cart.set(id, { id, name, price, qty: 1, stock, sku: card.dataset.sku });
+    }
+    renderCart();
+}
+
+function renderCart() {
+    const wrap = document.getElementById('cartItems');
+    document.getElementById('emptyCart')?.remove();
+    if (cart.size === 0) {
+        wrap.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:40px;"><i class="fas fa-shopping-cart" style="font-size:48px;margin-bottom:16px;"></i><p>Cart is empty</p></div>';
+    } else {
+        let html = '';
+        let subtotal = 0, tax = 0;
+        cart.forEach(item => {
+            const line = item.price * item.qty;
+            subtotal += line;
+            html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f1f5f9;">
+                <div style="flex:1;">
+                    <div style="font-weight:600;font-size:13px;">${item.name}</div>
+                    <div style="font-size:12px;color:#64748b;">${fmt(item.price)} × ${item.qty}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <button onclick="changeQty('${item.id}',-1)" class="btn btn-secondary btn-sm">−</button>
+                    <span>${item.qty}</span>
+                    <button onclick="changeQty('${item.id}',1)" class="btn btn-secondary btn-sm">+</button>
+                    <span style="min-width:70px;text-align:right;font-weight:600;">${fmt(line)}</span>
+                    <button onclick="removeItem('${item.id}')" style="background:none;border:none;color:#dc2626;cursor:pointer;"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>`;
+        });
+        wrap.innerHTML = html;
+        document.getElementById('subtotal').textContent = fmt(subtotal);
+        // tax shown server-side per product; approximate at checkout — display 0 client-side
+        document.getElementById('tax').textContent = fmt(0);
+        document.getElementById('total').textContent = fmt(subtotal);
+    }
+}
+
+function changeQty(id, delta) {
+    const item = cart.get(id);
+    if (!item) return;
+    item.qty += delta;
+    if (item.qty <= 0) cart.delete(id);
+    else if (item.qty > item.stock) { alert('Not enough stock'); item.qty = item.stock; }
+    renderCart();
+}
+function removeItem(id) { cart.delete(id); renderCart(); }
+
+document.getElementById('clearCart').addEventListener('click', () => { cart.clear(); renderCart(); });
+
+document.querySelectorAll('.product-card').forEach(card => {
+    card.addEventListener('click', () => addToCart(card));
+});
+
+// Search by name / sku / barcode; exact barcode match adds directly
+const search = document.getElementById('productSearch');
+search.addEventListener('input', function() {
+    const term = this.value.trim().toLowerCase();
+    document.querySelectorAll('.product-card').forEach(card => {
+        const hay = (card.dataset.name + ' ' + card.dataset.sku + ' ' + card.dataset.barcode);
+        card.style.display = hay.includes(term) ? '' : 'none';
+    });
+});
+search.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+        const term = this.value.trim().toLowerCase();
+        const exact = document.querySelector(`.product-card[data-barcode="${term}"], .product-card[data-sku="${term}"]`);
+        if (exact) { addToCart(exact); this.value = ''; this.dispatchEvent(new Event('input')); }
+    }
+});
+
+function getCookie(name) {
+    const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return v ? v.pop() : '';
+}
+
+const pm = document.getElementById('paymentMethod');
+const cashGroup = document.getElementById('cashReceivedGroup');
+pm.addEventListener('change', () => {
+    cashGroup.style.display = pm.value === 'cash' ? '' : 'none';
+});
+
+document.getElementById('completeSale').addEventListener('click', async function() {
+    if (cart.size === 0) { alert('Cart is empty'); return; }
+    const btn = this;
+    btn.disabled = true;
+    btn.textContent = 'Processing...';
+    try {
+        const resp = await fetch('/api/sales/sales/checkout/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken'),
+            },
+            body: JSON.stringify({
+                items: [...cart.values()].map(i => ({ product: i.id, quantity: i.qty })),
+                payment_method: document.getElementById('paymentMethod').value,
+                customer: document.getElementById('customerSelect').value || null,
+                discount_amount: document.getElementById('discountInput').value || '0',
+                amount_received: document.getElementById('amountReceived').value || '0',
+                is_gift_receipt: document.getElementById('giftReceipt').checked,
+            }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) { alert(data.error || 'Sale failed'); return; }
+        let msg = `Sale ${data.sale_number} completed!\nTotal: ${fmt(data.total_amount)}`;
+        if (parseFloat(data.change_amount) > 0) msg += `\nChange: ${fmt(data.change_amount)}`;
+        alert(msg);
+        cart.clear();
+        renderCart();
+        location.reload();
+    } catch (err) {
+        alert('Error: ' + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Complete Sale';
+    }
+});
+</script>
+{% endblock %}

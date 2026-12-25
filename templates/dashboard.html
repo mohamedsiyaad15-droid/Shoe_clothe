@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <h4>Total Sales Today</h4>
+        <div class="value">${{ total_sales|default:"0"|floatformat:2 }}</div>
+    </div>
+    <div class="stat-card secondary">
+        <h4>Total Orders</h4>
+        <div class="value">{{ total_orders|default:"0" }}</div>
+    </div>
+    <div class="stat-card success">
+        <h4>Total Products</h4>
+        <div class="value">{{ total_products|default:"0" }}</div>
+    </div>
+    <div class="stat-card warning">
+        <h4>Low Stock Items</h4>
+        <div class="value">{{ low_stock_count|default:"0" }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>Sales Overview</h3>
+    <canvas id="salesChart" height="100"></canvas>
+</div>
+
+<div class="card">
+    <h3>Recent Sales</h3>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Sale #</th>
+                <th>Customer</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sale in recent_sales %}
+            <tr>
+                <td>{{ sale.sale_number }}</td>
+                <td>{{ sale.customer.name|default:"Walk-in" }}</td>
+                <td>${{ sale.total_amount|floatformat:2 }}</td>
+                <td><span class="badge badge-{{ sale.status }}">{{ sale.status|title }}</span></td>
+                <td>{{ sale.created_at|date:"M d, Y" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" style="text-align: center;">No recent sales</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h3>Low Stock Alerts</h3>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>SKU</th>
+                <th>Current Stock</th>
+                <th>Min Stock</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for product in low_stock_products %}
+            <tr>
+                <td>{{ product.name }}</td>
+                <td>{{ product.sku }}</td>
+                <td>{{ product.stock_quantity }}</td>
+                <td>{{ product.minimum_stock_level }}</td>
+                <td><a href="{% url 'products' %}" class="btn btn-primary btn-sm">View</a></td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" style="text-align: center;">No low stock items</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const ctx = document.getElementById('salesChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ chart_labels|safe }},
+            datasets: [{
+                label: 'Sales',
+                data: {{ chart_data|safe }},
+                borderColor: '#667eea',
+                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

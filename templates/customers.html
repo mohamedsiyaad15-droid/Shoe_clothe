@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Customers{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3>Customer List</h3>
+        <a href="/crud/customer/new/" class="btn btn-primary">Add Customer</a>
+    </div>
+
+    <div style="margin-bottom: 20px;">
+        <input type="text" class="form-control" placeholder="Search customers..." style="max-width: 300px;" id="searchBox">
+    </div>
+
+    <table class="table" id="customerTable">
+        <thead>
+            <tr>
+                <th>Customer #</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Membership</th>
+                <th>Loyalty Points</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for customer in customers %}
+            <tr>
+                <td>{{ customer.customer_number }}</td>
+                <td>{{ customer.name }}</td>
+                <td>{{ customer.email }}</td>
+                <td>{{ customer.phone }}</td>
+                <td><span class="badge badge-info">{{ customer.get_membership_level_display }}</span></td>
+                <td>{{ customer.loyalty_points }}</td>
+                <td><span class="badge badge-{{ customer.status }}">{{ customer.status|title }}</span></td>
+                <td style="white-space: nowrap;">
+                    <a href="/crud/customer/{{ customer.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                    <form method="post" action="{% url 'customers' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="toggle_status">
+                        <input type="hidden" name="id" value="{{ customer.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">{{ customer.status|yesno:"Deactivate,Activate" }}</button>
+                    </form>
+                    <form method="post" action="{% url 'customers' %}" style="display:inline;" onsubmit="return confirm('Delete {{ customer.name }}?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="id" value="{{ customer.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm" style="color:#dc2626;">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" style="text-align: center;">No customers found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('searchBox').addEventListener('input', function() {
+    const term = this.value.toLowerCase();
+    document.querySelectorAll('#customerTable tbody tr').forEach(row => {
+        row.style.display = row.textContent.toLowerCase().includes(term) ? '' : 'none';
+    });
+});
+</script>
+{% endblock %}

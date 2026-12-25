@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Products{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3>Product List</h3>
+        <div>
+            <a href="/crud/category/new/" class="btn btn-secondary btn-sm">Add Category</a>
+            <a href="/crud/brand/new/" class="btn btn-secondary btn-sm">Add Brand</a>
+            <a href="/crud/product/new/" class="btn btn-primary">Add Product</a>
+        </div>
+    </div>
+
+    <div style="margin-bottom: 20px;">
+        <input type="text" class="form-control" placeholder="Search products..." style="max-width: 300px;" id="searchBox">
+    </div>
+
+    <table class="table" id="productTable">
+        <thead>
+            <tr>
+                <th>SKU</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Brand</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for product in products %}
+            <tr>
+                <td>{{ product.sku }}</td>
+                <td>{{ product.name }}</td>
+                <td>{{ product.category.sub_category }}</td>
+                <td>{{ product.brand.name|default:"-" }}</td>
+                <td>${{ product.selling_price|floatformat:2 }}</td>
+                <td>{{ product.stock_quantity }}</td>
+                <td><span class="badge badge-{{ product.status }}">{{ product.status|title }}</span></td>
+                <td style="white-space: nowrap;">
+                    <a href="/crud/product/{{ product.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                    <form method="post" action="{% url 'products' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="toggle_status">
+                        <input type="hidden" name="id" value="{{ product.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">{{ product.status|yesno:"Deactivate,Activate" }}</button>
+                    </form>
+                    <form method="post" action="{% url 'products' %}" style="display:inline;" onsubmit="return confirm('Delete {{ product.name }}?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="id" value="{{ product.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm" style="color:#dc2626;">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" style="text-align: center;">No products found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('searchBox').addEventListener('input', function() {
+    const term = this.value.toLowerCase();
+    document.querySelectorAll('#productTable tbody tr').forEach(row => {
+        row.style.display = row.textContent.toLowerCase().includes(term) ? '' : 'none';
+    });
+});
+</script>
+{% endblock %}

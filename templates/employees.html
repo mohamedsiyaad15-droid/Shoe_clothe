@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Employees{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <h4>Total Employees</h4>
+        <div class="value">{{ total_employees|default:"0" }}</div>
+    </div>
+    <div class="stat-card secondary">
+        <h4>Present Today</h4>
+        <div class="value">{{ present_today|default:"0" }}</div>
+    </div>
+    <div class="stat-card success">
+        <h4>On Leave</h4>
+        <div class="value">{{ on_leave|default:"0" }}</div>
+    </div>
+    <div class="stat-card warning">
+        <h4>Pending Payroll</h4>
+        <div class="value">{{ pending_payroll|default:"0" }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3>Employee List</h3>
+        <div>
+            <a href="/crud/department/new/" class="btn btn-secondary btn-sm">Add Department</a>
+            <a href="/crud/employee/new/" class="btn btn-primary">Add Employee</a>
+        </div>
+    </div>
+    
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Employee #</th>
+                <th>Name</th>
+                <th>Department</th>
+                <th>Job Title</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for employee in employees %}
+            <tr>
+                <td>{{ employee.employee_number }}</td>
+                <td>{{ employee.user.get_full_name }}</td>
+                <td>{{ employee.department.name|default:"Not assigned" }}</td>
+                <td>{{ employee.job_title }}</td>
+                <td><span class="badge badge-{{ employee.status }}">{{ employee.status|title }}</span></td>
+                <td style="white-space: nowrap;">
+                    <a href="/crud/employee/{{ employee.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                    {% if employee.status == 'active' %}
+                    <form method="post" action="{% url 'employees' %}" style="display:inline;" onsubmit="return confirm('Terminate this employee?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="terminate">
+                        <input type="hidden" name="id" value="{{ employee.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm" style="color:#d97706;">Terminate</button>
+                    </form>
+                    {% endif %}
+                    {% if user.is_superuser %}
+                    <form method="post" action="{% url 'employees' %}" style="display:inline;" onsubmit="return confirm('Delete this employee record?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="id" value="{{ employee.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm" style="color:#dc2626;">Delete</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" style="text-align: center;">No employees found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h3>Mark Attendance</h3>
+    <form method="post" action="{% url 'employees' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="attendance">
+        <div style="display: grid; grid-template-columns: 2fr 1fr 2fr auto; gap: 12px; align-items: end;">
+            <div class="form-group" style="margin:0;">
+                <label>Employee</label>
+                <select name="employee_id" class="form-control" required>
+                    <option value="">Select employee...</option>
+                    {% for employee in employees %}
+                    <option value="{{ employee.id }}">{{ employee.user.get_full_name|default:employee.user.username }} ({{ employee.employee_number }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label>Status</label>
+                <select name="status" class="form-control">
+                    <option value="present">Present</option>
+                    <option value="absent">Absent</option>
+                    <option value="late">Late</option>
+                    <option value="half_day">Half Day</option>
+                    <option value="leave">On Leave</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label>Notes</label>
+                <input type="text" name="notes" class="form-control" placeholder="Optional notes">
+            </div>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+        <p style="color:#94a3b8; font-size:12px; margin-top:8px;">Marks or updates today's attendance record for the selected employee.</p>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Pending Leave Requests</h3>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Employee</th>
+                <th>Type</th>
+                <th>From</th>
+                <th>To</th>
+                <th>Days</th>
+                <th>Reason</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for leave in pending_leaves %}
+            <tr>
+                <td>{{ leave.employee.user.get_full_name|default:leave.employee.user.username }}</td>
+                <td>{{ leave.get_leave_type_display }}</td>
+                <td>{{ leave.start_date }}</td>
+                <td>{{ leave.end_date }}</td>
+                <td>{{ leave.total_days }}</td>
+                <td>{{ leave.reason|truncatewords:8 }}</td>
+                <td style="white-space: nowrap;">
+                    <form method="post" action="{% url 'employees' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="approve_leave">
+                        <input type="hidden" name="id" value="{{ leave.id }}">
+                        <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+                    </form>
+                    <form method="post" action="{% url 'employees' %}" style="display:inline;" onsubmit="return confirm('Reject this leave request?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="reject_leave">
+                        <input type="hidden" name="id" value="{{ leave.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm" style="color:#dc2626;">Reject</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" style="text-align: center;">No pending leave requests</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

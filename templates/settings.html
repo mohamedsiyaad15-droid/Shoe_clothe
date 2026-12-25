@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3>Company Information</h3>
+    <form method="post" action="{% url 'settings' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_company">
+        <div class="form-group">
+            <label>Company Name</label>
+            <input type="text" name="company_name" class="form-control" value="{{ company.company_name }}">
+        </div>
+        <div class="form-group">
+            <label>Tagline</label>
+            <input type="text" name="tagline" class="form-control" value="{{ company.tagline }}">
+        </div>
+        <div class="form-group">
+            <label>Company Email</label>
+            <input type="email" name="email" class="form-control" value="{{ company.email }}">
+        </div>
+        <div class="form-group">
+            <label>Company Phone</label>
+            <input type="tel" name="phone" class="form-control" value="{{ company.phone }}">
+        </div>
+        <div class="form-group">
+            <label>Address</label>
+            <input type="text" name="address" class="form-control" value="{{ company.address }}">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div class="form-group">
+                <label>City</label>
+                <input type="text" name="city" class="form-control" value="{{ company.city }}">
+            </div>
+            <div class="form-group">
+                <label>Country</label>
+                <input type="text" name="country" class="form-control" value="{{ company.country }}">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Website</label>
+            <input type="url" name="website" class="form-control" value="{{ company.website }}">
+        </div>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Regional & System Settings</h3>
+    <form method="post" action="{% url 'settings' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_company">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div class="form-group">
+                <label>Default Currency</label>
+                <select name="currency" class="form-control">
+                    {% for value, label in company.CURRENCY_CHOICES %}
+                    <option value="{{ value }}" {% if company.currency == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Currency Symbol</label>
+                <input type="text" name="currency_symbol" class="form-control" value="{{ company.currency_symbol }}" maxlength="5">
+            </div>
+            <div class="form-group">
+                <label>Language</label>
+                <select name="language" class="form-control">
+                    {% for value, label in company.LANGUAGE_CHOICES %}
+                    <option value="{{ value }}" {% if company.language == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Date Format</label>
+                <select name="date_format" class="form-control">
+                    {% for value, label in company.DATE_FORMAT_CHOICES %}
+                    <option value="{{ value }}" {% if company.date_format == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Invoice Prefix</label>
+            <input type="text" name="invoice_prefix" class="form-control" value="{{ company.invoice_prefix }}" style="max-width: 200px;">
+        </div>
+        <div class="form-group">
+            <label>Receipt Footer</label>
+            <input type="text" name="receipt_footer" class="form-control" value="{{ company.receipt_footer }}">
+        </div>
+        <div class="form-group">
+            <label>Low Stock Alert Threshold</label>
+            <input type="number" name="low_stock_alert_threshold" class="form-control" value="{{ company.low_stock_alert_threshold }}" style="max-width: 200px;">
+        </div>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Tax Rates</h3>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Rate</th>
+                <th>Applies To</th>
+                <th>Default</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for tax in tax_rates %}
+            <tr>
+                <td>{{ tax.name }}</td>
+                <td>{{ tax.rate }}%</td>
+                <td>{{ tax.applies_to|default:"All Products" }}</td>
+                <td>{% if tax.is_default %}<span class="badge badge-info">Default</span>{% else %}-{% endif %}</td>
+                <td><span class="badge badge-{{ tax.is_active|yesno:'success,secondary' }}">{{ tax.is_active|yesno:"Active,Inactive" }}</span></td>
+                <td>
+                    <a href="/crud/taxrate/{{ tax.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align: center;">No tax rates configured</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <a href="/crud/taxrate/new/" class="btn btn-primary">Add Tax Rate</a>
+</div>
+
+<div class="card">
+    <h3>Invoice & Receipt Templates</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+        <div>
+            <h4>Invoice Templates <a href="/crud/invoicetemplate/new/" class="btn btn-secondary btn-sm" style="float:right;">Add</a></h4>
+            <ul>
+                {% for template in invoice_templates %}
+                <li>{{ template.name }} {% if template.is_default %}<span class="badge badge-info">Default</span>{% endif %}
+                    <a href="/crud/invoicetemplate/{{ template.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a></li>
+                {% empty %}
+                <li style="color: #999;">No invoice templates</li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div>
+            <h4>Receipt Templates <a href="/crud/receipttemplate/new/" class="btn btn-secondary btn-sm" style="float:right;">Add</a></h4>
+            <ul>
+                {% for template in receipt_templates %}
+                <li>{{ template.name }} ({{ template.paper_width }}) {% if template.is_default %}<span class="badge badge-info">Default</span>{% endif %}
+                    <a href="/crud/receipttemplate/{{ template.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a></li>
+                {% empty %}
+                <li style="color: #999;">No receipt templates</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>Email Settings</h3>
+    <p><a href="/crud/emailsettings/1/edit/" class="btn btn-secondary btn-sm">Configure Email Settings</a></p>
+    <p>Status: {% if email_settings.enabled %}<span class="badge badge-success">Enabled</span>{% else %}<span class="badge badge-secondary">Disabled</span>{% endif %}
+       — Host: {{ email_settings.smtp_host|default:"not set" }}</p>
+</div>
+
+<div class="card">
+    <h3>SMS Settings</h3>
+    <p><a href="/crud/smssettings/1/edit/" class="btn btn-secondary btn-sm">Configure SMS Settings</a></p>
+    <p>Status: {% if sms_settings.enabled %}<span class="badge badge-success">Enabled</span>{% else %}<span class="badge badge-secondary">Disabled</span>{% endif %}
+       — Provider: {{ sms_settings.get_provider_display }}</p>
+</div>
+
+<div class="card">
+    <h3>Backup & Restore</h3>
+    <p>Recent backups of the system database.</p>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>File</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Created By</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for backup in backups %}
+            <tr>
+                <td>{{ backup.file_name|default:"-" }}</td>
+                <td>{{ backup.get_backup_type_display }}</td>
+                <td><span class="badge badge-{{ backup.status }}">{{ backup.get_status_display }}</span></td>
+                <td>{{ backup.created_by_name|default:"System" }}</td>
+                <td>{{ backup.created_at|date:"M d, Y H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="text-align: center;">No backups yet</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <form method="post" action="{% url 'settings' %}" style="display:inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_backup">
+        <button type="submit" class="btn btn-primary">Create Backup Now</button>
+    </form>
+</div>
+{% endblock %}

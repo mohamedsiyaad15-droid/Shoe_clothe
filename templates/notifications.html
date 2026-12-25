@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Notifications{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3>Notifications <span class="badge badge-info">{{ unread_count }} unread</span></h3>
+        <div style="display:flex; gap:8px;">
+            <form method="post" action="{% url 'notifications' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="check_low_stock">
+                <button type="submit" class="btn btn-secondary">Check Low Stock</button>
+            </form>
+            <form method="post" action="{% url 'notifications' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="mark_all">
+                <button type="submit" class="btn btn-primary">Mark All as Read</button>
+            </form>
+        </div>
+    </div>
+
+    <div>
+        {% for notification in notifications %}
+        <div style="display: flex; gap: 15px; padding: 15px; border-bottom: 1px solid #eee; {% if notification.status == 'unread' %}background: #f8f9ff;{% endif %}">
+            <div style="font-size: 24px;">
+                {% if notification.notification_type == 'low_stock' %}<i class="fas fa-exclamation-triangle" style="color: #f59e0b;"></i>
+                {% elif notification.notification_type == 'sale' %}<i class="fas fa-shopping-cart" style="color: #10b981;"></i>
+                {% elif notification.notification_type == 'payment_reminder' %}<i class="fas fa-money-bill" style="color: #3b82f6;"></i>
+                {% elif notification.notification_type == 'new_purchase' %}<i class="fas fa-box" style="color: #8b5cf6;"></i>
+                {% else %}<i class="fas fa-bell" style="color: #6b7280;"></i>{% endif %}
+            </div>
+            <div style="flex: 1;">
+                <strong>{{ notification.title }}</strong>
+                <p style="margin: 4px 0; color: #666;">{{ notification.message }}</p>
+                <small style="color: #999;">{{ notification.created_at|timesince }} ago</small>
+            </div>
+            <div>
+                {% if notification.status == 'unread' %}
+                <form method="post" action="{% url 'notifications' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="mark_read">
+                    <input type="hidden" name="id" value="{{ notification.id }}">
+                    <button type="submit" class="btn btn-secondary btn-sm">Mark Read</button>
+                </form>
+                <span class="badge badge-info">Unread</span>
+                {% else %}
+                <span class="badge badge-secondary">{{ notification.get_status_display }}</span>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <p style="text-align: center; color: #666; padding: 30px;">No notifications</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

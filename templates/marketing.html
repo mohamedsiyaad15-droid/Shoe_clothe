@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Marketing{% endblock %}
+
+{% block content %}
+<div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 24px;">
+    <div class="card" style="margin: 0;">
+        <h3 style="margin-top: 0;">{{ active_campaigns }}</h3>
+        <p style="color: #666; margin: 0;">Active Campaigns</p>
+    </div>
+    <div class="card" style="margin: 0;">
+        <h3 style="margin-top: 0;">{{ active_coupons }}</h3>
+        <p style="color: #666; margin: 0;">Active Coupons</p>
+    </div>
+    <div class="card" style="margin: 0;">
+        <h3 style="margin-top: 0;">{{ rewards|length }}</h3>
+        <p style="color: #666; margin: 0;">Loyalty Rewards</p>
+    </div>
+</div>
+
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">Campaigns</h3>
+        <a href="/crud/campaign/new/" class="btn btn-primary btn-sm">Add Campaign</a>
+    </div>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Start Date</th>
+                <th>End Date</th>
+                <th>Budget</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for campaign in campaigns %}
+            <tr>
+                <td>{{ campaign.name }}</td>
+                <td>{{ campaign.get_campaign_type_display }}</td>
+                <td>{{ campaign.start_date }}</td>
+                <td>{{ campaign.end_date }}</td>
+                <td>{{ campaign.budget|default:"-" }}</td>
+                <td><span class="badge badge-{{ campaign.status }}">{{ campaign.get_status_display }}</span></td>
+                <td style="white-space: nowrap;">
+                    <a href="/crud/campaign/{{ campaign.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                    {% if campaign.status == 'draft' or campaign.status == 'paused' %}
+                    <form method="post" action="{% url 'marketing' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="activate">
+                        <input type="hidden" name="id" value="{{ campaign.id }}">
+                        <button type="submit" class="btn btn-primary btn-sm">Activate</button>
+                    </form>
+                    {% elif campaign.status == 'active' %}
+                    <form method="post" action="{% url 'marketing' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="pause">
+                        <input type="hidden" name="id" value="{{ campaign.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">Pause</button>
+                    </form>
+                    {% endif %}
+                    {% if campaign.status != 'completed' and campaign.status != 'cancelled' %}
+                    <form method="post" action="{% url 'marketing' %}" style="display:inline;" onsubmit="return confirm('Cancel this campaign?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="cancel">
+                        <input type="hidden" name="id" value="{{ campaign.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm" style="color:#dc2626;">Cancel</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" style="text-align: center;">No campaigns found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">Coupons</h3>
+        <a href="/crud/coupon/new/" class="btn btn-primary btn-sm">Add Coupon</a>
+    </div>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Description</th>
+                <th>Discount</th>
+                <th>Min. Purchase</th>
+                <th>Used</th>
+                <th>Valid Until</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for coupon in coupons %}
+            <tr>
+                <td><strong>{{ coupon.code }}</strong></td>
+                <td>{{ coupon.description|truncatewords:10 }}</td>
+                <td>{{ coupon.get_discount_type_display }}: {{ coupon.discount_value }}</td>
+                <td>{{ coupon.minimum_purchase }}</td>
+                <td>{{ coupon.used_count }}{% if coupon.usage_limit %}/{{ coupon.usage_limit }}{% endif %}</td>
+                <td>{{ coupon.valid_until|date:"M d, Y" }}</td>
+                <td><span class="badge badge-{{ coupon.is_active|yesno:'success,secondary' }}">{{ coupon.is_active|yesno:"Active,Inactive" }}</span></td>
+                <td>
+                    <a href="/crud/coupon/{{ coupon.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                    <form method="post" action="{% url 'marketing' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="toggle_coupon">
+                        <input type="hidden" name="coupon_id" value="{{ coupon.id }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">{{ coupon.is_active|yesno:"Deactivate,Activate" }}</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" style="text-align: center;">No coupons found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h3>Loyalty Rewards</h3>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Points Required</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for reward in rewards %}
+            <tr>
+                <td>{{ reward.name }}</td>
+                <td>{{ reward.get_reward_type_display }}</td>
+                <td>{{ reward.points_required }}</td>
+                <td><span class="badge badge-{{ reward.is_active|yesno:'success,secondary' }}">{{ reward.is_active|yesno:"Active,Inactive" }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="text-align: center;">No rewards found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
